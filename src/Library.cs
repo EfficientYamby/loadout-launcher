@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -16,6 +17,8 @@ class Game
     public bool Favorite, NotInstalled, Shared, GamePass, Epic; // Shared : partage familial Steam
     public string CoverUrl, About = "", Studio = ""; // About, Studio : fiche de secours (Epic)
     public string Source = "", Folder = "", Also = ""; // plateforme, dossier d'installation, autres plateformes où le jeu est disponible
+    public string PendingBuild;  // mise à jour Steam pas encore installée, null sinon
+    public bool NewUpdate;       // à signaler sur la carte
     public int Minutes;          // temps de jeu
     public DateTime? LastPlayed;
     public string Key { get { return Library.Key(Name); } }
@@ -83,10 +86,29 @@ static class Library
             if (same != null) AddPlace(same, g); else if (!hidden.Contains(g.Key)) games.Add(g);
         }
         Hidden = hidden;
+        try { MarkUpdates(games); } catch (Exception e) { Log.Write(e); }
         try { SteamAccount.FillPlaytime(games); } catch (Exception e) { Log.Write(e); }
         try { Tracker.Fill(games); } catch (Exception e) { Log.Write(e); }
         ApplyChoices(games);
         return games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // Une mise à jour en attente est signalée pendant 5 jours. maj.txt retient quand on l'a vue : « appid | version | date ».
+    static void MarkUpdates(List<Game> games)
+    {
+        var file = Path.Combine(Dir, "maj.txt");
+        var before = Lines(file);
+        var now = new List<string>();
+        foreach (var g in games.Where(g => g.PendingBuild != null))
+        {
+            var start = g.SteamId + " | " + g.PendingBuild + " | ";
+            var line = before.FirstOrDefault(l => l.StartsWith(start)) ?? start + DateTime.Now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+            DateTime seen;
+            if (!DateTime.TryParseExact(line.Substring(start.Length), "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out seen)) continue;
+            g.NewUpdate = DateTime.Now - seen < TimeSpan.FromDays(5);
+            now.Add(line);
+        }
+        if (!now.SequenceEqual(before)) File.WriteAllLines(file, now, Encoding.UTF8);
     }
 
     static string FolderOf(string exe) { return Regex.IsMatch(exe, @"^[A-Za-z]:\\") ? Path.GetDirectoryName(exe) : ""; }
@@ -154,7 +176,8 @@ static class Library
                 if (id == "228980") continue; // Steamworks Redistributables
                 var dir = Path.Combine(apps, "common", Vdf(t, "installdir"));
                 if (!Directory.Exists(dir)) continue;
-                games.Add(new Game { Name = Vdf(t, "name"), Target = "steam://rungameid/" + id, SteamId = id, Source = "Steam", Folder = dir });
+                games.Add(new Game { Name = Vdf(t, "name"), Target = "steam://rungameid/" + id, SteamId = id, Source = "Steam", Folder = dir,
+                    PendingBuild = (int.Parse("0" + Vdf(t, "StateFlags")) & 2) != 0 ? Vdf(t, "TargetBuildID") : null });
             }
         }
     }

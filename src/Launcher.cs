@@ -17,6 +17,7 @@ using System.Windows.Media.Imaging;
 class Card
 {
     static readonly Brush Accent = Freeze(new SolidColorBrush(Color.FromRgb(0xFF, 0x4B, 0x1F)));
+    static readonly Brush Update = Freeze(new SolidColorBrush(Color.FromRgb(0xE8, 0x43, 0x1B)));
     static readonly Brush Empty = Freeze(new LinearGradientBrush(Color.FromRgb(0x2B, 0x2F, 0x42), Color.FromRgb(0x19, 0x1B, 0x26), 90));
 
     public readonly Game Game;
@@ -59,6 +60,15 @@ class Card
                 Child = new TextBlock { Text = "\uE896", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14,
                     Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
         }
+        else if (g.NewUpdate)
+            stack.Children.Add(new Border { CornerRadius = new CornerRadius(11), Height = 22, Padding = new Thickness(9, 0, 9, 0), Margin = new Thickness(8), Background = Update,
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ToolTip = L.T("Nouvelle mise à jour disponible"),
+                Child = new TextBlock { Text = L.T("Mise à jour"), FontSize = 11.5, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, VerticalAlignment = VerticalAlignment.Center } });
+        var logo = Logos.Of(g.Source);
+        if (logo != null)
+            stack.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Margin = new Thickness(8), Background = star.Background,
+                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, ToolTip = g.Source,
+                Child = new System.Windows.Shapes.Path { Data = logo, Fill = Brushes.White, Width = 17, Height = 17, Stretch = Stretch.Uniform } });
         ring.RenderTransform = zoom;
         ring.RenderTransformOrigin = new Point(0.5, 0.5);
         View.Children.Add(ring);

@@ -87,6 +87,8 @@ static class L
         { "Images…", new[] { "Pictures…", "Imágenes…", "Bilder…", "图片…" } },
         { "Bibliothèque…", new[] { "Library…", "Biblioteca…", "Bibliothek…", "游戏库…" } },
         { "Non installé", new[] { "Not installed", "No instalado", "Nicht installiert", "未安装" } },
+        { "Mise à jour", new[] { "Update", "Actualización", "Update", "有更新" } },
+        { "Nouvelle mise à jour disponible", new[] { "New update available", "Nueva actualización disponible", "Neues Update verfügbar", "有新的更新" } },
         { "Aucun favori pour l’instant : ouvre la fiche d’un jeu pour l’ajouter.", new[] { "No favorites yet: open a game's page to add it.", "Aún no hay favoritos: abre la ficha de un juego para añadirlo.", "Noch keine Favoriten: Öffne die Seite eines Spiels, um es hinzuzufügen.", "还没有收藏：打开游戏页面即可添加。" } },
         { "Aucun jeu trouvé", new[] { "No games found", "No se ha encontrado ningún juego", "Keine Spiele gefunden", "未找到游戏" } },
 

@@ -4,6 +4,7 @@ A lightweight game launcher for Windows. One exe of about 100 KB, nothing to ins
 
 - Brings together the Steam, Xbox, Epic, GOG, Ubisoft, EA and Riot games installed on your PC.
 - Also lists games you can play but haven't installed, with a button to install them: your Steam library (family sharing included), your Epic Games library, and the PC Game Pass catalog if you're subscribed.
+- Each cover shows the platform's logo, and an "Update" tag for 5 days when a Steam game has an update you haven't installed yet.
 - A page for each game: description, reviews, screenshots, playtime.
 - Categories, favorites, search, and a "Resume" row with the last games you played.
 
@@ -47,6 +48,7 @@ If something goes wrong, look at `data\erreurs.txt`.
 - Games that aren't installed are only listed for Steam, Epic Games and PC Game Pass. Games bought on the Xbox store only show up once installed.
 - Your Epic library shows up once you've signed in to the Epic Games launcher, and Game Pass once you've signed in to the Xbox app.
 - Only the PC Game Pass and Ultimate plans are recognized.
+- Pending updates are only shown for Steam games. The 5 days start when Loadout first sees the update.
 - Detection of installed GOG and Epic games hasn't been tested with real games yet.
 
 ## Build
@@ -59,4 +61,4 @@ Push a `v1.2.3` tag. GitHub Actions builds the exe and creates the release; user
 
 ## License
 
-MIT. Covers, screenshots and descriptions belong to their publishers and are not included in this repository. Not affiliated with Valve or any other platform.
+MIT. Covers, screenshots and descriptions belong to their publishers and are not included in this repository. Platform logos come from [Simple Icons](https://simpleicons.org) and are trademarks of their owners. Not affiliated with Valve or any other platform.
