@@ -182,18 +182,16 @@ static class SteamAccount
             }
         }
         var ids = new HashSet<string>(installed.Select(g => g.SteamId));
-        var seen = new HashSet<string>(installed.Select(g => g.Key).Concat(Library.Hidden));
+
         var games = new List<Game>();
         foreach (var id in owned)
         {
             Dictionary<string, string> c;
             if (ids.Contains(id) || !catalog.TryGetValue(id, out c) || c["nom"] == "") continue;
-            var g = new Game { Name = Library.Clean(c["nom"]), SteamId = id, Target = "steam://install/" + id,
-                Category = c["categorie"], CoverUrl = c["image"], NotInstalled = true, Shared = !mine.Contains(id) };
-            if (seen.Add(g.Key)) games.Add(g);
+            games.Add(new Game { Name = Library.Clean(c["nom"]), SteamId = id, Target = "steam://install/" + id,
+                Category = c["categorie"], CoverUrl = c["image"], Source = "Steam", NotInstalled = true, Shared = !mine.Contains(id) });
         }
         FillPlaytime(games);
-        Library.ApplyChoices(games);
-        return games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return games;
     }
 }

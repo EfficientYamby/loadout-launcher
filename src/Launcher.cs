@@ -55,7 +55,7 @@ class Card
         {
             cover.Opacity = 0.5;
             stack.Children.Add(new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Margin = new Thickness(8), Background = star.Background,
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ToolTip = "Non installé",
+                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, ToolTip = L.T("Non installé"),
                 Child = new TextBlock { Text = "\uE896", FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14,
                     Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } });
         }
@@ -118,7 +118,7 @@ class Launcher
     readonly ScrollViewer scroll;
 
     List<Card> cards = new List<Card>(), shown = new List<Card>();
-    List<Game> otherGames = new List<Game>(); // disponibles sur Steam mais pas installés
+    List<Game> otherGames = new List<Game>(); // disponibles (Steam, Epic, Game Pass) mais pas installés
     List<Card> otherCards = new List<Card>();
     List<Card> recentCards = new List<Card>(); // copies : un jeu récent reste aussi dans sa catégorie
     readonly Grid sheet;
@@ -139,7 +139,8 @@ class Launcher
         sections = (StackPanel)win.FindName("Sections");
         scroll = (ScrollViewer)win.FindName("Scroll");
         sheet = (Grid)win.FindName("Sheet");
-        ShowHideButton();
+        ShowTexts();
+        Find<Button>("LangButton").Click += delegate { ShowLanguages(); };
         Find<Button>("HideOthers").Click += delegate
         {
             Try(() => Library.HideNotInstalled = !Library.HideNotInstalled);
@@ -178,7 +179,7 @@ class Launcher
             DwmSetWindowAttribute(h, 20, ref dark, 4);
             DwmSetWindowAttribute(h, 35, ref color, 4);
         };
-        win.Loaded += delegate { search.Focus(); Reload(); ThreadPool.QueueUserWorkItem(delegate { CheckUpdate(); }); };
+        win.Loaded += delegate { search.Focus(); if (L.Saved() == null) ShowLanguages(); else Reload(); ThreadPool.QueueUserWorkItem(delegate { CheckUpdate(); }); };
     }
 
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int value, int size);
@@ -198,23 +199,59 @@ class Launcher
         UI(() =>
         {
             var b = Find<Button>("UpdateButton");
-            b.Content = "Mettre à jour (" + u.Version + ")";
+            b.Content = L.T("Mettre à jour ({0})", u.Version);
             b.Visibility = Visibility.Visible;
             b.Click += delegate
             {
                 b.IsEnabled = false;
-                b.Content = "Téléchargement…";
+                b.Content = L.T("Téléchargement…");
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { u.Install(); UI(() => { Update.Restart(); win.Close(); }); }
                     catch (Exception e)
                     {
                         Log.Write(e);
-                        UI(() => { b.IsEnabled = true; b.Content = "Réessayer la mise à jour"; MessageBox.Show(win, e.Message, "Loadout"); });
+                        UI(() => { b.IsEnabled = true; b.Content = L.T("Réessayer la mise à jour"); MessageBox.Show(win, e.Message, "Loadout"); });
                     }
                 });
             };
         });
+    }
+
+    void ShowTexts()
+    {
+        hint.Text = L.T("Rechercher un jeu");
+        refresh.ToolTip = L.T("Chercher les nouveaux jeux (F5)");
+        refreshText.Text = L.T("Actualiser");
+        Find<Button>("Back").Content = "←  " + L.T("Retour");
+        Find<TextBlock>("LangText").Text = L.Current.Name;
+        Find<Button>("LangButton").ToolTip = L.T("Changer de langue");
+        ShowHideButton();
+    }
+
+    // Au premier lancement, puis avec le bouton en bas à gauche.
+    void ShowLanguages()
+    {
+        var list = Find<StackPanel>("Languages");
+        list.Children.Clear();
+        foreach (var l in L.All)
+        {
+            var language = l;
+            var b = new Button { Height = 48, Margin = new Thickness(0, 0, 0, 10), FontSize = 16,
+                Content = new TextBlock { Text = l.Name, HorizontalAlignment = HorizontalAlignment.Center } };
+            if (l == L.Current) { b.Background = new SolidColorBrush(Color.FromRgb(0xE8, 0x43, 0x1B)); b.Foreground = Brushes.White; }
+            b.Click += delegate
+            {
+                Try(() => L.Choose(language));
+                Find<Grid>("Welcome").Visibility = Visibility.Collapsed;
+                CloseSheet();
+                ShowTexts();
+                otherGames = new List<Game>(); // pour refaire aussi leurs cartes
+                if (busy) ShowGames(); else Reload();
+            };
+            list.Children.Add(b);
+        }
+        Find<Grid>("Welcome").Visibility = Visibility.Visible;
     }
 
     void ShowHideButton()
@@ -222,7 +259,7 @@ class Launcher
         bool hide = Library.HideNotInstalled;
         Find<TextBlock>("HideIcon").Text = hide ? "\uED1A" : "\uE7B3";
         Find<TextBlock>("HideIcon").Foreground = hide ? Brushes.Gray : Brushes.White;
-        Find<Button>("HideOthers").ToolTip = hide ? "Afficher les jeux non installés" : "Masquer les jeux non installés";
+        Find<Button>("HideOthers").ToolTip = L.T(hide ? "Afficher les jeux non installés" : "Masquer les jeux non installés");
     }
 
     T Find<T>(string name) { return (T)win.FindName(name); }
@@ -231,25 +268,28 @@ class Launcher
     {
         open = c;
         Find<TextBlock>("Title").Text = c.Game.Name;
-        Find<TextBlock>("Genres").Text = CatOf(c);
-        Find<TextBlock>("Text").Text = "Chargement de la fiche…";
+        Find<TextBlock>("Genres").Text = L.T(CatOf(c));
+        Find<TextBlock>("Text").Text = L.T("Chargement de la fiche…");
         Find<TextBlock>("Infos").Text = "";
         Find<Border>("Art").Background = c.Art == null ? Brushes.DimGray : (Brush)new ImageBrush(c.Art) { Stretch = Stretch.UniformToFill };
         Find<ImageBrush>("Hero").ImageSource = c.Art;
         Find<System.Windows.Controls.Primitives.UniformGrid>("Shots").Children.Clear();
         Find<ScrollViewer>("SheetScroll").ScrollToTop();
         Find<TextBlock>("Time").Text = TimeText(c.Game);
+        var place = PlaceText(c.Game);
+        Find<TextBlock>("Place").Text = place;
+        Find<DockPanel>("PlaceRow").Visibility = place == "" ? Visibility.Collapsed : Visibility.Visible;
         Find<TextBlock>("PlayIcon").Text = c.Game.NotInstalled ? "\uE896" : "\uE768";
-        Find<TextBlock>("PlayText").Text = c.Game.NotInstalled ? "Installer" : "Jouer";
+        Find<TextBlock>("PlayText").Text = L.T(c.Game.NotInstalled ? "Installer" : "Jouer");
         ShowFavorite();
         sheet.Visibility = Visibility.Visible;
 
         ThreadPool.QueueUserWorkItem(delegate
         {
             Sheet s = null;
-            var problem = "Pas de fiche trouvée pour ce jeu.";
+            var problem = L.T("Pas de fiche trouvée pour ce jeu.");
             try { s = Sheet.Load(c.Game); }
-            catch (WebException) { problem = "Fiche indisponible : pas de connexion à Steam."; }
+            catch (WebException) { problem = L.T("Fiche indisponible : pas de connexion."); }
             catch (Exception e) { Log.Write(e); }
             UI(() => { if (open == c) FillSheet(s, problem); });
             if (s == null) return;
@@ -264,13 +304,20 @@ class Launcher
         });
     }
 
+    // « Steam  ·  D:\SteamLibrary\...\Stardew Valley », puis les autres plateformes où le jeu est disponible.
+    static string PlaceText(Game g)
+    {
+        var t = string.Join("  ·  ", new[] { g.Source, g.Folder }.Where(x => x != ""));
+        return g.Also == "" ? t : t + "\n" + L.T("Aussi disponible sur : {0}", g.Also);
+    }
+
     static string TimeText(Game g)
     {
         if (g.Minutes == 0 && g.LastPlayed == null)
-            return g.SteamId != null ? "Jamais joué" : "Temps de jeu compté à partir du prochain lancement d’ici";
-        var t = g.Minutes < 1 ? "Moins d’une minute de jeu" : g.Minutes < 60 ? g.Minutes + " min de jeu"
-            : (g.Minutes / 60).ToString("N0") + " h " + (g.Minutes % 60).ToString("00") + " de jeu";
-        return g.LastPlayed == null ? t : t + "  ·  dernière partie le " + g.LastPlayed.Value.ToString("d MMMM yyyy");
+            return L.T(g.SteamId != null ? "Jamais joué" : g.NotInstalled ? "Non installé" : "Temps de jeu compté à partir du prochain lancement d’ici");
+        var t = g.Minutes < 1 ? L.T("Moins d’une minute de jeu") : g.Minutes < 60 ? L.T("{0} min de jeu", g.Minutes)
+            : L.T("{0:N0} h {1:00} de jeu", g.Minutes / 60, g.Minutes % 60);
+        return g.LastPlayed == null ? t : t + "  ·  " + L.T("dernière partie le {0:d MMMM yyyy}", g.LastPlayed.Value);
     }
 
     void FillSheet(Sheet s, string problem)
@@ -279,9 +326,11 @@ class Launcher
         if (s.Genres != "") Find<TextBlock>("Genres").Text = s.Genres;
         Find<TextBlock>("Text").Text = s.Description;
         var infos = new List<string>();
-        if (s.Reviews > 0) infos.Add(s.Score + " % d’avis positifs sur Steam (" + s.Reviews.ToString("N0") + " avis)");
+        if (s.Reviews > 0) infos.Add(s.Stars > 0 ? L.T("{0:0.0} sur 5 dans le Microsoft Store ({1:N0} avis)", s.Stars, s.Reviews)
+            : L.T("{0} % d’avis positifs sur Steam ({1:N0} avis)", s.Score, s.Reviews));
         if (s.Modes != "") infos.Add(s.Modes);
-        if (open.Game.Shared) infos.Add("Partage familial Steam");
+        if (open.Game.Shared) infos.Add(L.T("Partage familial Steam"));
+        if (open.Game.GamePass && !open.Game.NotInstalled) infos.Add(L.T("Inclus dans le PC Game Pass"));
         if (s.Studio != "" || s.Date != "") infos.Add(string.Join("  ·  ", new[] { s.Studio, s.Date }.Where(x => x != "")));
         Find<TextBlock>("Infos").Text = string.Join("\n", infos);
     }
@@ -305,7 +354,7 @@ class Launcher
     void ShowFavorite()
     {
         Find<TextBlock>("FavIcon").Text = open.Game.Favorite ? "\uE735" : "\uE734";
-        Find<TextBlock>("FavText").Text = open.Game.Favorite ? "Dans tes favoris" : "Ajouter aux favoris";
+        Find<TextBlock>("FavText").Text = L.T(open.Game.Favorite ? "Dans tes favoris" : "Ajouter aux favoris");
     }
 
     void ToggleFavorite(Card c)
@@ -324,7 +373,7 @@ class Launcher
         if (busy) return;
         busy = true;
         refresh.IsEnabled = false;
-        refreshText.Text = "Recherche…";
+        refreshText.Text = L.T("Recherche…");
         var t = new Thread(() =>
         {
             try
@@ -338,7 +387,7 @@ class Launcher
                 }));
                 ShowOthers(games, false);
                 foreach (var c in made) LoadPicture(c);
-                UI(() => refreshText.Text = "Images…");
+                UI(() => refreshText.Text = L.T("Images…"));
                 foreach (var c in made.Where(c => c.Game.Category == null || Covers.Local(c.Game) == null))
                 {
                     bool missing = Covers.Local(c.Game) == null;
@@ -350,29 +399,33 @@ class Launcher
                     if (missing) LoadPicture(c);
                     UI(ShowGames);
                 }
-                UI(() => refreshText.Text = "Bibliothèque…");
-                ShowOthers(games, true);
+                UI(() => refreshText.Text = L.T("Bibliothèque…"));
+                // Epic ne donne pas le genre de ses jeux : on le demande à Steam, une seule fois par jeu.
+                foreach (var g in ShowOthers(games, true).Where(g => g.Category == null))
+                    try { Covers.Fetch(g); }
+                    catch (WebException) { break; } // hors ligne ou trop de demandes : la suite au prochain lancement
+                    catch (Exception e) { Log.Write(e); }
+                ShowOthers(games, false);
             }
             catch (Exception e) { Log.Write(e); UI(() => MessageBox.Show(win, e.Message, "Loadout")); }
-            UI(() => { busy = false; refresh.IsEnabled = true; refreshText.Text = "Actualiser"; });
+            UI(() => { busy = false; refresh.IsEnabled = true; refreshText.Text = L.T("Actualiser"); });
         });
         t.IsBackground = true;
         t.SetApartmentState(ApartmentState.STA);
         t.Start();
     }
 
-    void ShowOthers(List<Game> installed, bool online)
+    List<Game> ShowOthers(List<Game> installed, bool online)
     {
-        List<Game> list;
-        try { list = SteamAccount.NotInstalled(installed, online); }
-        catch (Exception e) { Log.Write(e); return; } // Steam absent, hors ligne ou fichier illisible
+        var list = Library.NotInstalled(installed, online);
         UI(() =>
         {
-            if (list.Select(g => g.SteamId).SequenceEqual(otherGames.Select(g => g.SteamId))) return;
+            if (list.Select(g => g.Target + g.Category).SequenceEqual(otherGames.Select(g => g.Target + g.Category))) return;
             otherGames = list;
             otherCards = list.Select(MakeCard).ToList();
             ShowGames();
         });
+        return list;
     }
 
 
@@ -443,16 +496,16 @@ class Launcher
             m.Items.Add(i);
         };
         Action line = () => m.Items.Add(new Separator { Background = Brushes.DimGray, Height = 1, Margin = new Thickness(6) });
-        add(c.Game.NotInstalled ? "Installer" : "Jouer", false, () => Launch(c));
-        add("Favori", c.Game.Favorite, () => ToggleFavorite(c));
+        add(L.T(c.Game.NotInstalled ? "Installer" : "Jouer"), false, () => Launch(c));
+        add(L.T("Favori"), c.Game.Favorite, () => ToggleFavorite(c));
         line();
         foreach (var cat in Covers.Categories)
         {
             var name = cat;
-            add(name, CatOf(c) == name, () => { Library.SetCategory(c.Game, name); ShowGames(); });
+            add(L.T(name), CatOf(c) == name, () => { Library.SetCategory(c.Game, name); ShowGames(); });
         }
         line();
-        add("Changer l’image…", false, () =>
+        add(L.T("Changer l’image…"), false, () =>
         {
             var d = new Microsoft.Win32.OpenFileDialog { Filter = "Images|*.jpg;*.jpeg;*.png;*.bmp" };
             if (d.ShowDialog(win) != true) return;
@@ -460,7 +513,7 @@ class Launcher
             Covers.SetOwn(c.Game, d.FileName);
             LoadPicture(c);
         });
-        add("Retirer de la liste", false, () => { Library.Remove(c.Game); cards.Remove(c); otherCards.Remove(c); otherGames.Remove(c.Game); CloseSheet(); ShowGames(); });
+        add(L.T("Retirer de la liste"), false, () => { Library.Remove(c.Game); cards.Remove(c); otherCards.Remove(c); otherGames.Remove(c.Game); CloseSheet(); ShowGames(); });
         return m;
     }
 
@@ -500,14 +553,14 @@ class Launcher
         foreach (var g in visible.GroupBy(c => favFirst && c.Game.Favorite ? Favorites : CatOf(c)).OrderBy(g => Rank(g.Key)))
             AddSection(g.Key, g.ToList());
         if (shown.Count == 0 && cards.Count > 0)
-            sections.Children.Add(new TextBlock { Text = category == Favorites && q == "" ? "Aucun favori pour l’instant : ouvre la fiche d’un jeu pour l’ajouter." : "Aucun jeu trouvé", Foreground = Brushes.Gray, FontSize = 16, Margin = new Thickness(8, 24, 0, 0) });
+            sections.Children.Add(new TextBlock { Text = L.T(category == Favorites && q == "" ? "Aucun favori pour l’instant : ouvre la fiche d’un jeu pour l’ajouter." : "Aucun jeu trouvé"), Foreground = Brushes.Gray, FontSize = 16, Margin = new Thickness(8, 24, 0, 0) });
         Resize();
         if (!shown.Contains(selected)) Select(shown.FirstOrDefault());
     }
 
     void AddSection(string title, List<Card> list)
     {
-        sections.Children.Add(new TextBlock { Text = title, FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 12, 0, 6) });
+        sections.Children.Add(new TextBlock { Text = L.T(title), FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(8, 12, 0, 6) });
         var wrap = new WrapPanel();
         foreach (var c in list) wrap.Children.Add(c.View);
         sections.Children.Add(wrap);
@@ -516,7 +569,7 @@ class Launcher
 
     void AddCat(string name, int count)
     {
-        var r = new RadioButton { Content = name, Tag = count.ToString(), IsChecked = name == category, Style = (Style)win.Resources["Cat"] };
+        var r = new RadioButton { Content = L.T(name), Tag = count.ToString(), IsChecked = name == category, Style = (Style)win.Resources["Cat"] };
         r.Click += delegate { category = name; search.Text = ""; CloseSheet(); ShowGames(); scroll.ScrollToTop(); };
         cats.Children.Add(r);
     }
@@ -557,6 +610,13 @@ class Launcher
     void OnKey(object sender, KeyEventArgs e)
     {
         e.Handled = true;
+        if (Find<Grid>("Welcome").Visibility == Visibility.Visible)
+        {
+            if (e.Key == Key.System) e.Handled = false; // Alt+F4
+            else if (e.Key == Key.Escape && L.Saved() == null) win.Close();
+            else if (e.Key == Key.Escape) Find<Grid>("Welcome").Visibility = Visibility.Collapsed;
+            return;
+        }
         if (open != null)
         {
             if (e.Key == Key.Enter) Launch(open);
@@ -582,7 +642,7 @@ class Launcher
         Try(() =>
         {
             Library.Launch(c.Game);
-            if (c.Game.NotInstalled) { Find<TextBlock>("PlayText").Text = "Ouvert dans Steam"; return; }
+            if (c.Game.NotInstalled) { Find<TextBlock>("PlayText").Text = L.T("Ouvert dans {0}", c.Game.SteamId != null ? "Steam" : c.Game.Epic ? "Epic Games" : "Xbox"); return; }
             if (c.Game.SteamId == null) Tracker.Start(c.Game);
             win.Close();
         });

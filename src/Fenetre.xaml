@@ -102,6 +102,12 @@
           </Viewbox>
           <TextBlock Text="Loadout" FontSize="22" FontWeight="Bold" Margin="12,0,0,0" VerticalAlignment="Center"/>
         </DockPanel>
+        <Button x:Name="LangButton" DockPanel.Dock="Bottom" Height="38" Margin="0,12,0,0" Padding="12,0" Background="Transparent">
+          <StackPanel Orientation="Horizontal">
+            <TextBlock Text="&#xE774;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="#8087A0" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBlock x:Name="LangText" Foreground="#A4A8B8"/>
+          </StackPanel>
+        </Button>
         <Button x:Name="UpdateButton" DockPanel.Dock="Bottom" Height="42" Margin="0,12,0,0" Background="#E8431B" Foreground="White" Visibility="Collapsed"/>
         <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="Cats"/></ScrollViewer>
       </DockPanel>
@@ -109,16 +115,16 @@
 
     <DockPanel Grid.Column="1" Margin="28,20,10,0">
       <DockPanel DockPanel.Dock="Top" Height="44" Margin="0,0,18,12">
-        <Button x:Name="Refresh" DockPanel.Dock="Right" Margin="12,0,0,0" ToolTip="Chercher les nouveaux jeux (F5)">
+        <Button x:Name="Refresh" DockPanel.Dock="Right" Margin="12,0,0,0">
           <StackPanel Orientation="Horizontal">
             <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,9,0"/>
-            <TextBlock x:Name="RefreshText" Text="Actualiser"/>
+            <TextBlock x:Name="RefreshText"/>
           </StackPanel>
         </Button>
         <Border CornerRadius="10" Background="#1A1C25">
           <Grid>
             <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="16" Foreground="#8087A0" Margin="16,0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="Hint" Text="Rechercher un jeu" FontSize="15" Foreground="#8087A0" Margin="46,0" VerticalAlignment="Center"/>
+            <TextBlock x:Name="Hint" FontSize="15" Foreground="#8087A0" Margin="46,0" VerticalAlignment="Center"/>
             <TextBox x:Name="Search" Margin="44,0,14,0" FontSize="15" Background="Transparent" BorderThickness="0"
                      Foreground="White" CaretBrush="White" VerticalContentAlignment="Center"/>
           </Grid>
@@ -138,7 +144,7 @@
           </Border>
           <ScrollViewer x:Name="SheetScroll" VerticalScrollBarVisibility="Auto" Focusable="False">
             <StackPanel Margin="24,20,36,28">
-              <Button x:Name="Back" HorizontalAlignment="Left" Height="38" Content="←  Retour"/>
+              <Button x:Name="Back" HorizontalAlignment="Left" Height="38"/>
               <Grid Margin="0,22,0,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/></Grid.ColumnDefinitions>
                 <Border x:Name="Art" Width="240" Height="360" CornerRadius="12" Background="#232636" VerticalAlignment="Top"/>
@@ -149,6 +155,10 @@
                     <TextBlock Text="&#xE823;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="#FF9A7A" VerticalAlignment="Center" Margin="0,0,10,0"/>
                     <TextBlock x:Name="Time" FontSize="16" FontWeight="SemiBold"/>
                   </StackPanel>
+                  <DockPanel x:Name="PlaceRow" Margin="0,8,0,0">
+                    <TextBlock Text="&#xE707;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="#FF9A7A" Margin="0,2,10,0"/>
+                    <TextBlock x:Name="Place" FontSize="15" Foreground="#D5D8E4" TextWrapping="Wrap"/>
+                  </DockPanel>
                   <TextBlock x:Name="Text" FontSize="16" LineHeight="25" Margin="0,18,0,0" TextWrapping="Wrap" MaxWidth="760" HorizontalAlignment="Left"/>
                   <TextBlock x:Name="Infos" FontSize="14" LineHeight="23" Foreground="#B6BACB" Margin="0,16,0,0" TextWrapping="Wrap"/>
                   <StackPanel Orientation="Horizontal" Margin="0,24,0,0" Height="50">
@@ -173,5 +183,20 @@
         </Grid>
       </Grid>
     </DockPanel>
+
+    <Grid x:Name="Welcome" Grid.ColumnSpan="2" Background="#0E0F14" Visibility="Collapsed">
+      <StackPanel Width="320" VerticalAlignment="Center">
+        <Viewbox Width="84" Height="84">
+          <Canvas Width="240" Height="240">
+            <Rectangle Width="240" Height="240" RadiusX="54" RadiusY="54" Fill="#F4F1EA"/>
+            <Path Data="M 58,48 L 100,48 L 100,150 L 188,150 L 188,192 L 58,192 Z" Fill="#15161A"/>
+            <Path Data="M 122,54 L 188,93 L 122,132 Z" Fill="#FF4B1F"/>
+          </Canvas>
+        </Viewbox>
+        <TextBlock Text="Loadout" FontSize="34" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,16,0,2"/>
+        <TextBlock Text="Choose your language" FontSize="16" Foreground="#A4A8B8" HorizontalAlignment="Center" Margin="0,0,0,24"/>
+        <StackPanel x:Name="Languages"/>
+      </StackPanel>
+    </Grid>
   </Grid>
 </Window>

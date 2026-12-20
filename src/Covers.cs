@@ -63,10 +63,12 @@ static class Covers
         return b;
     }
 
-    public static Dictionary<string, object> Get(string url)
+    public static Dictionary<string, object> Get(string url) { return Get<Dictionary<string, object>>(url); }
+
+    public static T Get<T>(string url)
     {
         using (var w = new Web { Encoding = Encoding.UTF8 })
-            return new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(w.DownloadString(url));
+            return new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<T>(w.DownloadString(url));
     }
 
     public static void Download(string url, string file)
@@ -98,7 +100,7 @@ static class Covers
 
     public static string FindId(Game g)
     {
-        var r = Get("https://store.steampowered.com/api/storesearch/?l=english&cc=FR&term=" + Uri.EscapeDataString(g.Name));
+        var r = Get("https://store.steampowered.com/api/storesearch/?l=english&cc=" + L.Country + "&term=" + Uri.EscapeDataString(g.Name));
         var items = ((ArrayList)r["items"]).Cast<Dictionary<string, object>>()
             .Select(i => new { Id = i["id"].ToString(), Key = Library.Key((string)i["name"]) }).ToList();
         var hit = items.FirstOrDefault(i => i.Key == g.Key)
@@ -114,7 +116,7 @@ static class Covers
 
     public static IEnumerable<Dictionary<string, object>> Items(IEnumerable<string> ids, string request)
     {
-        var q = "{\"ids\":[" + string.Join(",", ids.Select(i => "{\"appid\":" + i + "}")) + "],\"context\":{\"language\":\"french\",\"country_code\":\"FR\"},\"data_request\":{" + request + "}}";
+        var q = "{\"ids\":[" + string.Join(",", ids.Select(i => "{\"appid\":" + i + "}")) + "],\"context\":{\"language\":\"english\",\"country_code\":\"" + L.Country + "\"},\"data_request\":{" + request + "}}";
         var r = (Dictionary<string, object>)Get("https://api.steampowered.com/IStoreBrowseService/GetItems/v1?input_json=" + Uri.EscapeDataString(q))["response"];
         return ((ArrayList)r["store_items"]).Cast<Dictionary<string, object>>();
     }
@@ -154,7 +156,7 @@ static class Covers
         {
             var item = Item(id, "\"include_assets\":true,\"include_tag_count\":12");
             cat = CategoryOf(item);
-            if (Local(g) == null && UrlOf(item) != "") Download(UrlOf(item), OwnFile(g));
+            if (g.CoverUrl == null && Local(g) == null && UrlOf(item) != "") Download(UrlOf(item), OwnFile(g));
         }
         if (g.Category == null) Library.SetCategory(g, cat);
     }

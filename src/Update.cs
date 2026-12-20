@@ -40,7 +40,7 @@ class Update
         if (!hash.Equals(Sha256, StringComparison.OrdinalIgnoreCase))
         {
             File.Delete(fresh);
-            throw new InvalidDataException("Le fichier téléchargé est incomplet ou modifié : mise à jour annulée.");
+            throw new InvalidDataException(L.T("Le fichier téléchargé est incomplet ou modifié : mise à jour annulée."));
         }
         // Windows interdit d'écraser un exe ouvert, mais permet de le renommer.
         var old = Exe + "." + DateTime.Now.Ticks + ".ancien";

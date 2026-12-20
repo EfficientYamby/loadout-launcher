@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
@@ -11,9 +12,10 @@ using Microsoft.Win32;
 
 class Game
 {
-    public string Name, Target, Icon, SteamId, Category;
-    public bool Favorite, NotInstalled, Shared; // Shared : partage familial Steam
-    public string CoverUrl;
+    public string Name, Target, Icon, SteamId, StoreId, Category; // StoreId : Microsoft Store
+    public bool Favorite, NotInstalled, Shared, GamePass, Epic; // Shared : partage familial Steam
+    public string CoverUrl, About = "", Studio = ""; // About, Studio : fiche de secours (Epic)
+    public string Source = "", Folder = "", Also = ""; // plateforme, dossier d'installation, autres plateformes où le jeu est disponible
     public int Minutes;          // temps de jeu
     public DateTime? LastPlayed;
     public string Key { get { return Library.Key(Name); } }
@@ -47,11 +49,11 @@ static class Library
         {
             Directory.CreateDirectory(Dir);
             File.WriteAllLines(ListFile, new[] {
-                "# Les jeux Steam, Xbox, Epic, GOG, Ubisoft, EA et Riot sont détectés tout seuls. Ici : les autres.",
-                "# Ajouter :  Nom | cible | icône (facultatif)     (ou glisser un .exe / raccourci sur la fenêtre)",
-                "# Exemple :  Mon jeu | \"C:\\Jeux\\Mon jeu\\jeu.exe\" -option",
-                "# Dossier à surveiller (raccourcis Windows qui pointent dedans) :  +C:\\Jeux",
-                "# Masquer un jeu détecté :  -Nom exact" }, Encoding.UTF8);
+                "# Steam, Xbox, Epic, GOG, Ubisoft, EA and Riot games are found automatically. This file is for the others.",
+                "# Add a game:  Name | target | icon (optional)     (or drop an .exe / shortcut on the window)",
+                "# Example:  My game | \"C:\\Games\\My game\\game.exe\" -option",
+                "# Folder to watch (Windows shortcuts that point inside it):  +C:\\Games",
+                "# Hide a detected game:  -Exact name" }, Encoding.UTF8);
         }
         var games = new List<Game>();
         var hidden = new HashSet<string>();
@@ -66,7 +68,7 @@ static class Library
             if (p.Length < 2) continue;
             var exe = SplitTarget(p[1])[0];
             if (Regex.IsMatch(exe, @"^[A-Za-z]:\\") && !File.Exists(exe)) continue; // désinstallé
-            games.Add(new Game { Name = p[0], Target = p[1], Icon = p.Length > 2 ? p[2] : exe });
+            games.Add(new Game { Name = p[0], Target = p[1], Icon = p.Length > 2 ? p[2] : exe, Folder = FolderOf(exe) });
         }
 
         var found = new List<Game>();
@@ -74,14 +76,53 @@ static class Library
         foreach (var scan in new Action<List<Game>>[] { Steam, Xbox, Epic, Gog, Uninstall, l => Shortcuts(l, folders) })
             try { scan(found); } catch (Exception e) { Log.Write(e); }
 
-        var seen = new HashSet<string>(games.Select(g => g.Key));
         foreach (var g in found)
         {
             g.Name = Clean(g.Name);
-            if (!hidden.Contains(g.Key) && seen.Add(g.Key)) games.Add(g);
+            var same = games.FirstOrDefault(x => x.Key == g.Key);
+            if (same != null) AddPlace(same, g); else if (!hidden.Contains(g.Key)) games.Add(g);
         }
         Hidden = hidden;
         try { SteamAccount.FillPlaytime(games); } catch (Exception e) { Log.Write(e); }
+        try { Tracker.Fill(games); } catch (Exception e) { Log.Write(e); }
+        ApplyChoices(games);
+        return games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    static string FolderOf(string exe) { return Regex.IsMatch(exe, @"^[A-Za-z]:\\") ? Path.GetDirectoryName(exe) : ""; }
+
+    // « other » est le même jeu, trouvé ailleurs.
+    static void AddPlace(Game g, Game other)
+    {
+        if (g.Source == "" && !other.NotInstalled) { g.Source = other.Source; if (other.Folder != "") g.Folder = other.Folder; }
+        else if (other.Source != "" && other.Source != g.Source && !g.Also.Contains(other.Source)) g.Also += (g.Also == "" ? "" : ", ") + other.Source;
+    }
+
+    // Jeux disponibles mais pas installés : Steam, Epic, puis Game Pass. Un jeu présent à plusieurs endroits n’apparaît qu’une fois.
+    public static List<Game> NotInstalled(List<Game> installed, bool online)
+    {
+        var games = new List<Game>();
+        var known = new Dictionary<string, Game>();
+        foreach (var g in installed) known[g.Key] = g;
+        foreach (var source in new Func<bool, List<Game>>[] { o => SteamAccount.NotInstalled(installed, o), o => EpicAccount.Games(), o => GamePass.Games(installed, o) })
+        {
+            List<Game> list = null;
+            try { list = source(online); }
+            catch (Exception e)
+            {
+                Log.Write(e);
+                // Hors ligne : on garde au moins ce qui est déjà connu.
+                if (online) try { list = source(false); } catch (Exception e2) { Log.Write(e2); }
+            }
+            if (list == null) continue;
+            foreach (var g in list.Where(g => !Hidden.Contains(g.Key)))
+            {
+                Game same;
+                if (known.TryGetValue(g.Key, out same)) { AddPlace(same, g); continue; }
+                known[g.Key] = g;
+                games.Add(g);
+            }
+        }
         try { Tracker.Fill(games); } catch (Exception e) { Log.Write(e); }
         ApplyChoices(games);
         return games.OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
@@ -111,8 +152,9 @@ static class Library
                 var t = File.ReadAllText(f);
                 var id = Vdf(t, "appid");
                 if (id == "228980") continue; // Steamworks Redistributables
-                if (!Directory.Exists(Path.Combine(apps, "common", Vdf(t, "installdir")))) continue;
-                games.Add(new Game { Name = Vdf(t, "name"), Target = "steam://rungameid/" + id, SteamId = id });
+                var dir = Path.Combine(apps, "common", Vdf(t, "installdir"));
+                if (!Directory.Exists(dir)) continue;
+                games.Add(new Game { Name = Vdf(t, "name"), Target = "steam://rungameid/" + id, SteamId = id, Source = "Steam", Folder = dir });
             }
         }
     }
@@ -137,12 +179,34 @@ static class Library
                     var visuals = (XmlElement)config.GetElementsByTagName("ShellVisuals")[0];
                     var target = @"shell:AppsFolder\" + full.Split('_')[0] + "_" + full.Split('_').Last() + "!" + app.GetAttribute("Id");
                     games.Add(new Game { Name = visuals.GetAttribute("DefaultDisplayName").Replace(" - PC Edition", ""),
-                        Target = target, Icon = target });
+                        Target = target, Icon = target, Source = "Xbox", Folder = RealPath(dir) });
                 }
                 catch (Exception e) { Log.Write(e); }
             }
         }
     }
+
+    // WindowsApps ne contient que des liens : le jeu est en fait dans X:\XboxGames\Nom\Content.
+    static string RealPath(string dir)
+    {
+        var h = CreateFile(dir, 0, 7, IntPtr.Zero, 3, 0x02000000 /* ouvrir un dossier */, IntPtr.Zero);
+        if (h == (IntPtr)(-1)) return dir;
+        try
+        {
+            var s = new StringBuilder(1024);
+            int n = GetFinalPathNameByHandle(h, s, s.Capacity, 0);
+            if (n == 0 || n >= s.Capacity) return dir;
+            var path = s.ToString().Replace(@"\\?\", "");
+            return path.EndsWith(@"\Content") ? Path.GetDirectoryName(path) : path;
+        }
+        finally { CloseHandle(h); }
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateFile(string name, int access, int share, IntPtr security, int create, int flags, IntPtr template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetFinalPathNameByHandle(IntPtr h, StringBuilder path, int size, int flags);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
 
     static void Epic(List<Game> games)
     {
@@ -154,7 +218,7 @@ static class Library
             Func<string, string> s = n => j.ContainsKey(n) ? Convert.ToString(j[n]) : "";
             if (s("LaunchExecutable") == "" || s("AppName") != s("MainGameAppName")) continue; // DLC, moteur...
             games.Add(new Game { Name = s("DisplayName"), Icon = Path.Combine(s("InstallLocation"), s("LaunchExecutable")).Replace('/', '\\'),
-                Target = "com.epicgames.launcher://apps/" + s("CatalogNamespace") + "%3A" + s("CatalogItemId") + "%3A" + s("AppName") + "?action=launch&silent=true" });
+                Target = "com.epicgames.launcher://apps/" + s("CatalogNamespace") + "%3A" + s("CatalogItemId") + "%3A" + s("AppName") + "?action=launch&silent=true", Source = "Epic Games", Folder = s("InstallLocation").Replace('/', '\\') });
         }
     }
 
@@ -168,7 +232,7 @@ static class Library
                 {
                     var exe = g.GetValue("exe") as string;
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe)) continue;
-                    games.Add(new Game { Name = (string)g.GetValue("gameName"), Target = "\"" + exe + "\"", Icon = exe });
+                    games.Add(new Game { Name = (string)g.GetValue("gameName"), Target = "\"" + exe + "\"", Icon = exe, Source = "GOG", Folder = Path.GetDirectoryName(exe) });
                 }
         }
     }
@@ -185,16 +249,17 @@ static class Library
                 using (var k = root.OpenSubKey(id))
                 {
                     Func<string, string> s = n => (k.GetValue(n) as string ?? "").Trim();
-                    string icon = s("DisplayIcon").Trim('"').Replace('/', '\\'), loc = s("InstallLocation"), target = null;
+                    string icon = s("DisplayIcon").Trim('"').Replace('/', '\\'), loc = s("InstallLocation"), target = null, source = "";
                     if (id.StartsWith("Uplay Install "))
-                        target = "uplay://launch/" + id.Substring(14) + "/0";
+                    { target = "uplay://launch/" + id.Substring(14) + "/0"; source = "Ubisoft Connect"; }
                     else if (id.StartsWith("Riot Game ") && !id.Contains("Riot_Client") && s("UninstallString").Contains("--uninstall-patchline"))
-                        target = s("UninstallString").Replace("--uninstall-", "--launch-");
+                    { target = s("UninstallString").Replace("--uninstall-", "--launch-"); source = "Riot Games"; }
                     else if (loc != "" && icon.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(icon)
                              && File.Exists(Path.Combine(loc, @"__Installer\installerdata.xml")))
-                        target = "\"" + icon + "\"";
+                    { target = "\"" + icon + "\""; source = "EA app"; }
                     if (target != null && s("DisplayName") != "")
-                        games.Add(new Game { Name = s("DisplayName"), Target = target, Icon = icon });
+                        games.Add(new Game { Name = s("DisplayName"), Target = target, Icon = icon, Source = source,
+                            Folder = loc != "" ? loc.Replace('/', '\\').TrimEnd('\\') : FolderOf(icon) });
                 }
             root.Dispose();
         }
@@ -213,7 +278,7 @@ static class Library
                 if (!exe.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(exe)) continue;
                 if (Path.GetFileName(exe).StartsWith("unins", StringComparison.OrdinalIgnoreCase)) continue;
                 if (!folders.Any(d => exe.StartsWith(d.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase))) continue;
-                games.Add(new Game { Name = Path.GetFileNameWithoutExtension(f), Target = ("\"" + exe + "\" " + args).Trim(), Icon = exe });
+                games.Add(new Game { Name = Path.GetFileNameWithoutExtension(f), Target = ("\"" + exe + "\" " + args).Trim(), Icon = exe, Folder = FolderOf(exe) });
             }
     }
 
