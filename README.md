@@ -59,7 +59,7 @@ Run `compiler.cmd`. It uses the C# compiler that ships with Windows (.NET Framew
 
 ## Publish a version
 
-Push a `v1.2.3` tag. GitHub Actions builds the exe and creates the release; users get an update button the next time they start the app.
+Add a `## 1.2.3` section to `CHANGELOG.md`, then push a `v1.2.3` tag. GitHub Actions builds the exe and creates the release; users get an update button the next time they start the app.
 
 ## License
 
