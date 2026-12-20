@@ -12,9 +12,11 @@ Available in English, French, Spanish, German and Simplified Chinese. You pick t
 
 ## Install
 
-Download `Loadout.exe` from the **Releases** page and put it in its own folder, somewhere you can write to (not `Program Files`).
+Download `LoadoutLauncher.exe` from the **Releases** page (`Loadout.exe` is the same file, kept for older versions) and put it in its own folder, somewhere you can write to (not `Program Files`).
 
 The exe isn't signed, so Windows may show a warning the first time you run it.
+
+The exe isn't called Loadout.exe because Discord mistakes that name for an old game called Loadout and opens its overlay on top. Older versions rename themselves, and their shortcuts, the first time they update.
 
 ## Use
 

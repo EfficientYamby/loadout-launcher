@@ -670,6 +670,9 @@ class Launcher
         ServicePointManager.DefaultConnectionLimit = 8;
         ServicePointManager.SecurityProtocol = SecurityProtocolType.Tls12;
         AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write((Exception)e.ExceptionObject);
+        string renamed = null;
+        try { renamed = Update.Rename(Update.ShortcutFolders); } catch (Exception e) { Log.Write(e); }
+        if (renamed != null) { System.Diagnostics.Process.Start(renamed); return; }
         new Application().Run(new Launcher().win);
     }
 }

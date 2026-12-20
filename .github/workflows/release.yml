@@ -33,4 +33,7 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME Loadout.exe --title "Loadout $env:GITHUB_REF_NAME" --generate-notes
+        run: |
+          # Copie sous l'ancien nom, pour que les versions 1.0 à 1.2 trouvent leur mise à jour.
+          Copy-Item LoadoutLauncher.exe Loadout.exe
+          gh release create $env:GITHUB_REF_NAME LoadoutLauncher.exe Loadout.exe --title "Loadout $env:GITHUB_REF_NAME" --generate-notes
