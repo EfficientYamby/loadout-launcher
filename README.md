@@ -10,6 +10,12 @@ A lightweight game launcher for Windows. One exe of about 100 KB, nothing to ins
 
 Available in English, French, Spanish, German and Simplified Chinese. You pick the language the first time you start it, and can change it later at the bottom left.
 
+![The library: recently played games, platform logos and a pending update](docs/library.png)
+
+![A game page with its playtime, install folder and store details](docs/game-page.png)
+
+<img src="docs/language.png" alt="Picking a language on first launch" width="420">
+
 ## Install
 
 Download `LoadoutLauncher.exe` from the **Releases** page (`Loadout.exe` is the same file, kept for older versions) and put it in its own folder, somewhere you can write to (not `Program Files`).
