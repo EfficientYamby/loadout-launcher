@@ -1,0 +1,36 @@
+name: Publier une version
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Inscrire la version et le dépôt
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "Tag attendu : v1.2.3" }
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $file = 'src/Version.cs'
+          $text = Get-Content $file -Raw
+          $new = $text.Replace('Version = "dev", Repo = ""', "Version = `"$version`", Repo = `"$env:GITHUB_REPOSITORY`"")
+          if ($new -eq $text) { throw "Version.cs : repère introuvable" }
+          $new = $new.Replace("0.0.0", $version)
+          Set-Content $file $new -Encoding utf8
+
+      - name: Compiler
+        shell: cmd
+        run: compiler.cmd
+
+      - name: Publier
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME Loadout.exe --title "Loadout $env:GITHUB_REF_NAME" --generate-notes

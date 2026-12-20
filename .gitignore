@@ -1,0 +1,7 @@
+# Données personnelles : liste de jeux, bibliothèque Steam, temps de jeu, jaquettes
+/data/
+
+# Produit par compiler.cmd et par la mise à jour
+*.exe
+*.ancien
+*.nouveau
